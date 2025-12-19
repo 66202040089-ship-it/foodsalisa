@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เลือกร้านอาหาร - Food Delivery</title>
+  <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* *** SECTION 1: CSS UPDATES ***
+      - เปลี่ยนสีหลักเป็นสีเขียว
+      - เพิ่ม Style (.nav-btn) สำหรับปุ่มใหม่
+    */
+    :root {
+      --primary-color: #00B14F; /* Grab Green */
+    }
+    body { 
+      margin: 0; 
+      font-family: 'Mitr', sans-serif; 
+      background: #f5f5f5; 
+    }
+    .header { 
+      background: white; 
+      padding: 20px 40px; 
+      display: flex; 
+      justify-content: space-between; 
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
+      align-items: center; 
+    }
+    .header h1 {
+      color: var(--primary-color); /* (เปลี่ยนสี) */
+      margin: 0; 
+      font-size: 1.5rem;
+    }
+    
+    /* (เพิ่ม Style นี้) */
+    .nav-btn, .logout-btn {
+      background: #f1f1f1; color: #333; border: none; padding: 10px 15px;
+      font-family: 'Mitr', sans-serif; font-size: 1rem; border-radius: 4px;
+      cursor: pointer; transition: 0.3s; text-decoration: none;
+    }
+    .nav-btn { margin-right: 15px; } /* (เพิ่ม Style นี้) */
+    .nav-btn:hover, .logout-btn:hover { background: #e0e0e0; }
+
+    .container {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 20px;
+    }
+    .restaurant-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .restaurant-card {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    .restaurant-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 15px rgba(0,0,0,0.12);
+    }
+    .card-img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+    }
+    .card-body {
+      padding: 15px;
+    }
+    .card-body h3 {
+      margin: 0 0 5px 0;
+      color: #333;
+    }
+    .card-body p {
+      margin: 0;
+      color: #777;
+      font-size: 0.9rem;
+    }
+    #loading {
+      text-align: center;
+      font-size: 1.2rem;
+      color: #666;
+      padding: 50px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>เลือกร้านอาหาร</h1>
+    <div>
+      <a href="history.html" class="nav-btn">ประวัติการสั่งซื้อ</a>
+      <button id="logoutBtn" class="logout-btn">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div id="restaurant-list" class="restaurant-grid">
+      <div id="loading">กำลังโหลดร้านอาหาร...</div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script> 
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyAnJP2Y3otef0eBDp6Ki4fOiNDt2fqqhOg",
+      authDomain: "archewafood.firebaseapp.com",
+      projectId: "archewafood",
+      storageBucket: "archewafood.firebasestorage.app",
+      messagingSenderId: "539717560346",
+      appId: "1:539717560346:web:a9a69334d4c8a8839349a3",
+      measurementId: "G-JVGLXNK8N9"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore(); 
+
+    auth.onAuthStateChanged(user => {
+      if (!user) {
+        window.location.href = 'index.html';
+      } else {
+        loadRestaurants();
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      auth.signOut();
+    });
+
+    async function loadRestaurants() {
+      const listDiv = document.getElementById('restaurant-list');
+      const loadingDiv = document.getElementById('loading');
+      
+      try {
+        const snapshot = await db.collection("restaurants").get();
+        if (snapshot.empty) {
+          loadingDiv.innerText = "ไม่พบร้านอาหารในระบบ";
+          return;
+        }
+        let html = '';
+        snapshot.forEach(doc => {
+          const restaurant = doc.data();
+          html += `
+            <div class="restaurant-card" onclick="viewMenu('${doc.id}')">
+              <img src="${restaurant.imgUrl}" alt="${restaurant.name}" class="card-img">
+              <div class="card-body">
+                <h3>${restaurant.name}</h3>
+                <p>${restaurant.category}</p>
+              </div>
+            </div>
+          `;
+        });
+        loadingDiv.style.display = 'none';
+        listDiv.innerHTML = html; 
+
+      } catch (err) {
+        console.error("Error loading restaurants:", err);
+        loadingDiv.innerText = "เกิดข้อผิดพลาดในการโหลดข้อมูล";
+      }
+    }
+
+    function viewMenu(restaurantId) {
+      window.location.href = 'menu.html?id=' + restaurantId;
+    }
+  </script>
+
+</body>
+</html>
